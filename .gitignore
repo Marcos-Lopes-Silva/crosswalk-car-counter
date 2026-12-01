@@ -11,3 +11,8 @@ data/*
 *.avi
 runs/
 .ipynb_checkpoints/
+datasets/
+# pesos baixados do ultralytics e artefatos de testes
+/*.pt
+.pymon
+.pytest_cache/
