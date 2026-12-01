@@ -1,0 +1,10 @@
+tracker_type: bytetrack
+track_high_thresh: 0.3
+track_low_thresh: 0.1
+new_track_thresh: 0.35
+track_buffer: 30
+match_thresh: 0.9
+fuse_score: True
+association_buffer: 0.0
+class_buffers:
+  motorcycle: 0.6
