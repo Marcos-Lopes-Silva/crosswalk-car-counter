@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crosswalk Counter</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Contador da faixa de pedestres</h1>
+      <p class="muted" id="source">—</p>
+    </div>
+    <div class="topbar-actions">
+      <span class="status" id="status" data-state="idle">● <span>iniciando</span></span>
+      <button id="reset" type="button">Zerar contagens</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card video-card">
+      <h2>Vídeo ao vivo</h2>
+      <img id="feed" src="/video_feed" alt="Vídeo anotado com detecções e listras da faixa">
+      <p class="error" id="error" hidden></p>
+    </section>
+
+    <section class="kpis" aria-label="Indicadores">
+      <div class="kpi kpi-hero">
+        <span class="kpi-label">Veículos que cruzaram</span>
+        <span class="kpi-value" id="total">0</span>
+      </div>
+      <div class="kpi"><span class="kpi-label">Carros</span><span class="kpi-value" data-class="car">0</span></div>
+      <div class="kpi"><span class="kpi-label">Motos</span><span class="kpi-value" data-class="motorcycle">0</span></div>
+      <div class="kpi"><span class="kpi-label">Ônibus</span><span class="kpi-value" data-class="bus">0</span></div>
+      <div class="kpi"><span class="kpi-label">Caminhões</span><span class="kpi-value" data-class="truck">0</span></div>
+      <div class="kpi"><span class="kpi-label">Veículos em cena</span><span class="kpi-value" id="active">0</span></div>
+      <div class="kpi"><span class="kpi-label">Veículos parados</span><span class="kpi-value" id="stationary">0</span></div>
+      <div class="kpi"><span class="kpi-label">FPS</span><span class="kpi-value" id="fps">0</span></div>
+    </section>
+
+    <section class="card chart-card">
+      <h2>Passagens por listra</h2>
+      <p class="muted">Quantos veículos passaram por cima de cada linha branca (L1 = primeira listra do layout).</p>
+      <div class="chart" id="chart" role="img" aria-label="Gráfico de barras: passagens por listra"></div>
+      <div class="tooltip" id="tooltip" hidden></div>
+      <details>
+        <summary>Ver como tabela</summary>
+        <table id="stripe-table">
+          <thead><tr><th>Listra</th><th>Passagens</th><th>% dos veículos</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </details>
+    </section>
+
+    <section class="card events-card">
+      <h2>Últimas travessias</h2>
+      <ul id="events" class="events"><li class="muted">Nenhuma ainda.</li></ul>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
