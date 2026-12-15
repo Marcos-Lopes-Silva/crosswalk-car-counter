@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -41,6 +42,18 @@ def box_iou(a, b) -> float:
     inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
     union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
     return inter / union if union else 0.0
+
+
+def video_key(path: str) -> str:
+    """Prefixo usado nos arquivos do dataset que vêm de um vídeo.
+
+    Args:
+        path: Caminho do vídeo.
+
+    Returns:
+        Nome do arquivo sem extensão, só com letras, números, ``-`` e ``_``.
+    """
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", Path(path).stem)
 
 
 def scan_video(video: str, model_path: str, every: int, imgsz: int) -> dict[int, list]:
@@ -420,12 +433,56 @@ def relabel(
     print(f"{len(items)} imagens rotuladas")
 
 
+def label_video(source: str, key: str, selected: dict[int, str], teacher: Teacher, out: Path) -> None:
+    """Extrai os frames escolhidos de um vídeo e guarda as detecções dos professores.
+
+    Frames que já têm imagem e cache são pulados, o que permite continuar uma
+    geração interrompida.
+
+    Args:
+        source: Caminho do vídeo.
+        key: Prefixo dos arquivos desse vídeo, de :func:`video_key`.
+        selected: Saída de :func:`select_frames`.
+        teacher: Modelos que geram os rótulos.
+        out: Pasta raiz do dataset.
+    """
+    cache = out / "cache"
+    cap = cv2.VideoCapture(source)
+    position = 0
+    for n, (i, split) in enumerate(selected.items(), start=1):
+        name = f"{key}_{i:06d}"
+        raw_file = cache / f"{name}.json"
+        image_file = out / split / "images" / f"{name}.jpg"
+        if raw_file.exists() and image_file.exists():
+            continue
+        while position < i:
+            cap.grab()
+            position += 1
+        ok, frame = cap.read()
+        position += 1
+        if not ok:
+            break
+
+        if not raw_file.exists():
+            h, w = frame.shape[:2]
+            raw = {
+                "size": [w, h],
+                "vehicles": teacher.vehicles_in(frame),
+                "wheels": teacher.wheels_in(frame),
+            }
+            raw_file.write_text(json.dumps(raw))
+        image_file.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(image_file), frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        print(f"{key} [{n}/{len(selected)}] frame {i}", flush=True)
+    cap.release()
+
+
 def main() -> None:
-    """Gera um dataset rotulado de veículos e rodas a partir de um vídeo da câmera."""
-    ap = argparse.ArgumentParser(description="Gera um dataset de veículos e rodas a partir de um vídeo.")
-    ap.add_argument("--source", help="vídeo da câmera")
+    """Gera um dataset rotulado de veículos e rodas a partir de vídeos da câmera."""
+    ap = argparse.ArgumentParser(description="Gera um dataset de veículos e rodas a partir de vídeos.")
+    ap.add_argument("--source", nargs="+", help="um ou mais vídeos da câmera")
     ap.add_argument("--out", default=str(ROOT / "datasets" / "crosswalk"))
-    ap.add_argument("--frames", type=int, default=550, help="quantidade aproximada de frames")
+    ap.add_argument("--frames", type=int, default=550, help="quantidade aproximada de frames por vídeo")
     ap.add_argument("--every", type=int, default=7, help="intervalo de frames da varredura")
     ap.add_argument("--val-fraction", type=float, default=0.15)
     ap.add_argument("--scan-model", default="yolo11s.pt")
@@ -450,44 +507,21 @@ def main() -> None:
     if not args.source:
         ap.error("--source é obrigatório para gerar o dataset")
 
-    scan_file = cache / "scan.json"
-    if scan_file.exists():
-        scan = {int(k): v for k, v in json.loads(scan_file.read_text()).items()}
-    else:
-        scan = scan_video(args.source, args.scan_model, args.every, 960)
-        scan_file.write_text(json.dumps(scan))
+    teacher = None
+    for source in args.source:
+        key = video_key(source)
+        scan_file = cache / f"scan_{key}.json"
+        if scan_file.exists():
+            scan = {int(k): v for k, v in json.loads(scan_file.read_text()).items()}
+        else:
+            scan = scan_video(source, args.scan_model, args.every, 960)
+            scan_file.write_text(json.dumps(scan))
 
-    selected = select_frames(scan, args.frames, args.every, args.val_fraction, args.seed)
-    print(f"{len(selected)} frames selecionados", flush=True)
-
-    teacher = Teacher(args.vehicle_model, args.owl_model)
-    cap = cv2.VideoCapture(args.source)
-    position = 0
-    for n, (i, split) in enumerate(selected.items(), start=1):
-        raw_file = cache / f"{i:06d}.json"
-        image_file = out / split / "images" / f"{i:06d}.jpg"
-        if raw_file.exists() and image_file.exists():
-            continue
-        while position < i:
-            cap.grab()
-            position += 1
-        ok, frame = cap.read()
-        position += 1
-        if not ok:
-            break
-
-        if not raw_file.exists():
-            h, w = frame.shape[:2]
-            raw = {
-                "size": [w, h],
-                "vehicles": teacher.vehicles_in(frame),
-                "wheels": teacher.wheels_in(frame),
-            }
-            raw_file.write_text(json.dumps(raw))
-        image_file.parent.mkdir(parents=True, exist_ok=True)
-        cv2.imwrite(str(image_file), frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
-        print(f"[{n}/{len(selected)}] frame {i}", flush=True)
-    cap.release()
+        selected = select_frames(scan, args.frames, args.every, args.val_fraction, args.seed)
+        print(f"{key}: {len(selected)} frames selecionados", flush=True)
+        if teacher is None:
+            teacher = Teacher(args.vehicle_model, args.owl_model)
+        label_video(source, key, selected, teacher, out)
 
     relabel(out, args.vehicle_conf, args.wheel_conf, args.max_wheel_ratio, args.truck_ratio)
     write_dataset_yaml(out)

@@ -25,7 +25,7 @@ src/
   static/                dashboard (HTML/CSS/JS puro)
 tools/
   calibrate.py           desenha o layout da faixa clicando sobre um frame
-  build_dataset.py       gera o dataset de veículos e rodas a partir de um vídeo
+  build_dataset.py       gera o dataset de veículos e rodas a partir dos vídeos
   train.py               treina o modelo e salva em models/crosswalk_yolo.pt
 tests/                   testes da lógica de contagem (não precisam do YOLO)
 ```
@@ -119,10 +119,10 @@ Use o `z` para desfazer.
 
 ## 2. Treinar o modelo de veículos e rodas
 
-O dataset é rotulado automaticamente a partir de um vídeo da câmera:
+O dataset é rotulado automaticamente a partir de vídeos da câmera:
 
-1. um YOLO pequeno varre o vídeo e escolhe frames com veículos em movimento, priorizando
-   motos, ônibus e caminhões; o trecho final do vídeo fica para validação;
+1. um YOLO pequeno varre cada vídeo e escolhe frames com veículos em movimento, priorizando
+   motos, ônibus e caminhões; o trecho final de cada vídeo fica para validação;
 2. o `yolo11x` (COCO) rotula os veículos;
 3. o OWLv2 (detector de vocabulário aberto) rotula as rodas, e só ficam as rodas que pertencem
    a algum veículo, pelas mesmas regras usadas em tempo de execução.
@@ -130,8 +130,12 @@ O dataset é rotulado automaticamente a partir de um vídeo da câmera:
 ```bash
 pip install -r requirements-train.txt
 python tools/build_dataset.py --source data/teste.mp4 --frames 550
+python tools/build_dataset.py --source data/outro_dia.mp4 data/noite.mp4 --frames 130
 python tools/train.py
 ```
+
+`--frames` é a cota por vídeo. Os arquivos de cada vídeo levam o nome dele como prefixo, então
+dá para acrescentar vídeos novos a um dataset existente: os frames já rotulados são reaproveitados.
 
 Em CPU cada época leva cerca de 9 minutos. Se o treino for interrompido, continue de onde
 parou com `python tools/train.py --resume`. Evite `--cache ram` em máquinas com 16 GB ou menos.
