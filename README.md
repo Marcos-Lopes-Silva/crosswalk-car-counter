@@ -157,6 +157,19 @@ uvicorn src.main:app --reload
 | `GET /video_feed`   | stream MJPEG do vídeo anotado                      |
 | `GET /health`       | status do pipeline                                 |
 
+## Executável para Windows
+
+```bash
+pip install pyinstaller
+python tools/build_exe.py
+```
+
+O resultado fica em `dist/CrosswalkCarCounter/`, uma pasta com o `.exe` e
+`_internal/`. Distribua a pasta inteira. Ao lado do `.exe` ficam `configs/`,
+`models/`, `data/` e `.env`, que podem ser editados sem recompilar. O
+executável sobe o servidor e abre o dashboard no navegador. `CCC_PORT`,
+`CCC_HOST` e `CCC_OPEN_BROWSER=false` alteram esse comportamento.
+
 ## Testes
 
 ```bash

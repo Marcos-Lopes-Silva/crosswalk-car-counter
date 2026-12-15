@@ -1,10 +1,16 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+# No executável gerado pelo PyInstaller, configs/, models/, data/ e .env ficam
+# ao lado do .exe; rodando do código-fonte, na raiz do projeto.
+if getattr(sys, "frozen", False):
+    ROOT_DIR = Path(sys.executable).resolve().parent
+else:
+    ROOT_DIR = Path(__file__).resolve().parent.parent
 
 DEFAULT_VEHICLE_CLASSES = ("car", "motorcycle", "bus", "truck")
 DEFAULT_TRACK_WIDTHS = {"car": 1.55, "truck": 2.0, "bus": 2.1, "motorcycle": 0.0}

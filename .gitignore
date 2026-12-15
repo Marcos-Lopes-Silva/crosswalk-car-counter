@@ -16,3 +16,6 @@ datasets/
 /*.pt
 .pymon
 .pytest_cache/
+# build do executável
+build/
+dist/
